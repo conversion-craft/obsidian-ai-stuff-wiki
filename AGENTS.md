@@ -188,6 +188,22 @@ See `wiki-query` and `wiki-export` skills for how the filter is applied.
 - **Single source of truth.** Visibility tags shape how content is surfaced — they don't duplicate or separate it.
 - **Keep context warm.** `hot.md` is a ~500-word semantic snapshot of recent activity. Every write skill updates it so the next session can pick up where the last one left off without crawling the full vault.
 
+## Commit the vault when a unit of work finishes
+
+The vault is a git repository, and it should be committed the same way code is. Do it without being asked.
+
+**When.** One commit per completed unit — a queue run, an ingest, a lint consolidation, a rename that touched many pages. Not per page: a batch of twenty links is one commit, because the index, log, manifest and hub updates only make sense together. Do not leave a session with the vault dirty.
+
+**Before committing**, finish the bookkeeping. A commit that adds pages without `index.md`, `log.md`, `.manifest.json` and `hot.md` is a broken state, not a checkpoint. Run `python -m obsidian_wiki lint` from this repo directory and record the counts.
+
+**Never `git push`** unless the user asks. Committing is recoverable and local; publishing is neither.
+
+**The message is the session's memory.** `git log` is the only place that records why the vault looks the way it does, so write it for whoever reads it in six months. State what was ingested and how many pages resulted. Name new topics and why they were added rather than matched. Say where you departed from the skill instructions and what that produced — a fetcher substitution, a subject duplicate folded into an existing page, an issue tracker read against a README. Note anything a later session should distrust. Skip the file-by-file listing that `git show --stat` already gives.
+
+**Don't commit** `_raw/fetched/`, the installed skill trees (`.claude/`, `.agents/`, `.cursor/` and siblings), or the agent instruction files — the vault's `.gitignore` already excludes them, and they are regenerable by re-running setup. Transcripts under `_raw/transcripts/` **are** committed: for a video, that transcript is the only durable record of what the source actually said.
+
+This repo follows the same rule for its own changes, with one difference: it has CI and a README translation pair, so run `python tools/check_readme_sync.py` before committing anything that touched `README.md`.
+
 ## Architecture Reference
 
 For the full pattern (three-layer architecture, page templates, project org), read `.skills/llm-wiki/SKILL.md`.
