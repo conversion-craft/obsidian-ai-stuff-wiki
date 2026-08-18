@@ -127,9 +127,12 @@ broken links under 1,385 false ones.
 Not a task — a choice that needs making before either field is worth anything. Both are written
 on every page and read by nothing.
 
-`base_confidence` is computed from the source's host (`obsidian_wiki/urls.py`), which is at
-least deterministic. `provenance` is a block of three floats the writing agent assigns by
-impression, with no counting behind it.
+`base_confidence` is derived from the source's host by a table in
+`wiki-ingest/references/url-sources.md`, applied by the writing agent. A tested implementation
+of that table briefly existed in `obsidian_wiki/urls.py` and was removed: nothing called it, and
+writing code for a field that may not survive this decision is the wrong order to do things in.
+`provenance` is a block of three floats the agent assigns by impression, with no counting behind
+it at all.
 
 The options, and what each costs, are discussed where this was raised. The short version: either
 make them load-bearing (rank query results, gate what enters a synthesis hub, compute provenance

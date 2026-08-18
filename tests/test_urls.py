@@ -1,13 +1,11 @@
-"""Tests for URL normalisation, quality buckets and slug generation."""
+"""Tests for URL normalisation.
 
-from obsidian_wiki.urls import (
-    base_confidence,
-    normalise_url,
-    quality_bucket,
-    slugify_title,
-    unique_slug,
-    youtube_id,
-)
+A false merge here is silent: two distinct sources become one page and nothing
+downstream reports it. That is why this is code with tests rather than something
+worked out per run.
+"""
+
+from obsidian_wiki.urls import normalise_url, youtube_id
 
 
 class TestNormaliseUrl:
@@ -65,63 +63,3 @@ class TestYoutubeId:
 
     def test_returns_none_for_youtube_non_video_pages(self):
         assert youtube_id("https://www.youtube.com/feed/subscriptions") is None
-
-
-class TestQualityBucket:
-    def test_known_hosts(self):
-        assert quality_bucket("https://arxiv.org/abs/1706.03762")[0] == "paper"
-        assert quality_bucket("https://github.com/o/r")[0] == "repository"
-        assert quality_bucket("https://youtu.be/x")[0] == "video"
-        assert quality_bucket("https://www.skills.sh/a/b/c")[0] == "listing"
-
-    def test_unknown_host_falls_back(self):
-        bucket, score = quality_bucket("https://some-random-site.example/x")
-        assert bucket == "unknown"
-        assert score == 0.4
-
-
-class TestBaseConfidence:
-    def test_matches_the_documented_single_source_values(self):
-        assert base_confidence("https://arxiv.org/abs/1") == 0.67
-        assert base_confidence("https://github.com/o/r") == 0.55
-        assert base_confidence("https://youtu.be/x") == 0.42
-        assert base_confidence("https://unknown.example/x") == 0.37
-
-    def test_more_sources_raise_confidence_without_exceeding_one(self):
-        one = base_confidence("https://github.com/o/r", 1)
-        two = base_confidence("https://github.com/o/r", 2)
-        assert two > one
-        assert base_confidence("https://arxiv.org/abs/1", 12) <= 1.0
-
-
-class TestSlugifyTitle:
-    def test_produces_a_readable_stem(self):
-        assert slugify_title("Learn 97% of Meta Ads in Under 19 minutes") == \
-            "learn-97-of-meta-ads-in-under-19-minutes"
-
-    def test_drops_leading_filler(self):
-        assert slugify_title("The Agency Roster") == "agency-roster"
-        assert slugify_title("How I Built My Own AgentOS") == "built-my-own-agentos"
-
-    def test_expands_ampersand_rather_than_dropping_it(self):
-        assert "and" in slugify_title("Skills & Plugins")
-
-    def test_collapses_punctuation_runs(self):
-        assert slugify_title("A -- B // C") == "b-c"
-
-    def test_caps_length_at_a_word_boundary(self):
-        slug = slugify_title("word " * 40, max_length=20)
-        assert len(slug) <= 20
-        assert not slug.endswith("-")
-
-    def test_empty_title_yields_empty_string(self):
-        assert slugify_title("   ") == ""
-
-
-class TestUniqueSlug:
-    def test_passes_through_when_free(self):
-        assert unique_slug("alpha", set()) == "alpha"
-
-    def test_suffixes_on_collision(self):
-        assert unique_slug("alpha", {"alpha"}) == "alpha-2"
-        assert unique_slug("alpha", {"alpha", "alpha-2"}) == "alpha-3"
