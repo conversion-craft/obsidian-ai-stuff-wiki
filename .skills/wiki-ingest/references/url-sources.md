@@ -192,8 +192,24 @@ Before creating anything, check whether this URL was already ingested:
 
 - Grep `.manifest.json` for the URL in any `source_url` field.
 - Grep the vault for the URL string (catches pages whose manifest entry was lost).
-- Normalise before comparing: strip `utm_*` and other tracking parameters, strip a trailing
-  slash, and treat `youtu.be/<id>` and `youtube.com/watch?v=<id>` as the same source.
+Normalise before comparing. The same thing gets saved under several URLs, and each of these
+forms turned up in one real queue:
+
+| Form | Normalise to |
+|---|---|
+| `?utm_*` and other tracking parameters | strip them |
+| trailing slash | strip it |
+| `youtu.be/<id>` and `youtube.com/watch?v=<id>` | the same video id |
+| `github.com/o/r/tree/main`, `/tree/<branch>`, `/blob/...` | `github.com/o/r` |
+
+A GitHub branch suffix is the easiest to miss, because `/tree/main` looks like a path rather
+than a decoration. Left alone it files one repo twice.
+
+**Also check for subject duplicates, not just URL duplicates.** Two different URLs can be the
+same thing - a plugin's GitHub repo and its marketplace listing, a tool's repo and its docs
+site. When one of them has readable content and the other does not, do not write a stub for the
+empty one: fold it into the page that has content, note the second URL there, and record the
+duplicate in the manifest with a `stub_reason` saying which page covers it.
 
 If found: report which page covers it and offer to re-ingest for fresh content. Do not create
 a second page.
