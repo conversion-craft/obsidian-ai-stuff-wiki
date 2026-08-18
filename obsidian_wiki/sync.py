@@ -16,18 +16,42 @@ import subprocess
 from datetime import datetime
 from pathlib import Path
 
+#: Installed agent skill trees. `obsidian-wiki setup` writes the bundled skills into
+#: the vault once per supported agent, so a normal vault carries six near-identical
+#: copies — measured at 6.6MB against ~90KB of actual vault content. They are
+#: regenerable by re-running setup, and they are not knowledge.
+_AGENT_SKILL_DIRS = (
+    ".agent/",
+    ".agents/",
+    ".claude/",
+    ".cursor/",
+    ".kiro/",
+    ".pi/",
+    ".windsurf/",
+)
+
+#: Agent instruction files setup writes at the vault root, identical across agents.
+_AGENT_INSTRUCTION_FILES = ("AGENTS.md", "CLAUDE.md", "GEMINI.md", ".hermes.md")
+
 GITIGNORE_CONTENT = (
+    "# Obsidian local state\n"
     ".obsidian/workspace.json\n"
     ".obsidian/workspace-mobile.json\n"
     ".obsidian/cache\n"
     ".trash/\n"
     ".graph-cache.json\n"
+    "\n"
+    "# Installed agent skill trees -- regenerable by re-running setup\n"
+    + "".join(f"{d}\n" for d in _AGENT_SKILL_DIRS)
+    + "\n"
+    "# Agent instruction files, written by setup\n"
+    + "".join(f"{f}\n" for f in _AGENT_INSTRUCTION_FILES)
 )
 
-#: Derived files that should never be committed — they are regenerable and
-#: churn on every graph change. Backfilled into vaults whose .gitignore
-#: predates them.
-_DERIVED_IGNORES = (".graph-cache.json",)
+#: Files that should never be committed — regenerable, and either they churn on
+#: every graph change or they dwarf the vault's real content. Backfilled into
+#: vaults whose .gitignore predates them.
+_DERIVED_IGNORES = (".graph-cache.json", *_AGENT_SKILL_DIRS)
 
 
 def _git(vault_path: Path, *args: str) -> subprocess.CompletedProcess:
