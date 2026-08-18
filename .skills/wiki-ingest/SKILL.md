@@ -8,8 +8,11 @@ description: >
   user wants to add new sources to their wiki: "add this to the wiki", "process these docs", "ingest
   this folder", "ingest this data", "process this export/logs", "import my chat history from X",
   "/ingest-url <url>", "add this URL", "save this page", or pastes a URL and says "add this" /
-  "save this to my wiki". Also triggers when the user drops a file, or for raw mode: "process my
-  drafts", "promote my raw pages", or any reference to the _raw/ staging directory. This is the
+  "save this to my wiki". Also handles a saved link queue — a file of URLs at OBSIDIAN_LINK_QUEUE
+  (default injestme.txt) — on "process my queue", "ingest my links", "run the queue",
+  "/ingest-queue", or any reference to that file by name. Also triggers when the user drops a
+  file, or for raw mode: "process my drafts", "promote my raw pages", or any reference to the
+  _raw/ staging directory. This is the
   general catch-all ingest skill for any document, text, or URL source not covered by a more
   specific ingest skill (claude-history-ingest, etc.).
 ---
@@ -187,7 +190,9 @@ Common chat export shapes:
 
 ### Web URL sources
 
-When the source is a **web URL** (`/ingest-url <url>`, "add this URL", "ingest this link", "save this page", or a pasted link), the flow is different: detect the current project, fetch with `defuddle`/`WebFetch`, then file the page into the detected project's `references/` folder or fall back to `misc/` with affinity scoring for later promotion. **Read `references/url-sources.md` and follow it** — it covers project detection, clean extraction, dedup, slug generation, project-vs-misc frontmatter, affinity scoring, stub handling on fetch failure, and the `INGEST_URL` log/manifest format. The rest of this skill (config, trust boundary, QMD refresh) still applies.
+When the source is a **web URL** (`/ingest-url <url>`, "add this URL", "ingest this link", "save this page", or a pasted link), the flow is different: fetch first with the right fetcher for the URL type, then file the page by what it turns out to be about — a domain and topic read from `_meta/topics.md`, landing in `references/<domain>/`. Working directory does not decide the destination; it only supplies a project override when the ingest genuinely runs inside an existing project. **Read `references/url-sources.md` and follow it** — it covers fetcher selection (YouTube transcripts, `defuddle`, `gh api`), dedup, topic routing and registry growth, readable slugs, topic-hub promotion, stub handling with specific failure reasons, and the `INGEST_URL` log/manifest format.
+
+When the source is a **file of URLs** — the link queue at `OBSIDIAN_LINK_QUEUE` (default `injestme.txt` at the vault root), or any request to "process my queue" / "ingest my links" — **read `references/link-queue.md` first**, then run each URL through `url-sources.md`. It covers splitting concatenated lines, classifying entries that cannot or should not be fetched, checking the whole queue against the manifest before fetching anything, batching, and annotating processed lines. The rest of this skill (config, trust boundary, QMD refresh) still applies.
 
 ### Multimodal branch (images)
 
@@ -555,4 +560,7 @@ After ingesting, verify:
 
 ## Reference
 
-Read `references/ingest-prompts.md` for the LLM prompt templates used during extraction.
+- `references/ingest-prompts.md` — LLM prompt templates used during extraction
+- `references/url-sources.md` — the URL ingest flow: fetcher selection, topic routing, hubs
+- `references/link-queue.md` — batch-processing a file of saved links
+- `references/pageindex.md` — page index format

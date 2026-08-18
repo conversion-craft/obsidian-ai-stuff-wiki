@@ -24,10 +24,15 @@ from typing import Any
 TRUST_LEDGER_RELATIVE_PATH = Path("_meta/trust-ledger.json")
 TRUST_LEDGER_SCHEMA_VERSION = 1
 TRUST_REVIEW_METHOD = "manual-lineage-and-claim-coverage-v1"
+# Must stay in step with lint.SKIP_DIRS / lint.NON_PAGE_ROOT_FILES. Dot-directories are
+# excluded wholesale rather than enumerated: `obsidian-wiki setup` installs the bundled
+# skills into the vault once per supported agent, so a normal vault carries six copies of
+# every SKILL.md under `.claude/`, `.agents/`, `.cursor/`, `.kiro/`, `.pi/` and `.windsurf/`.
 TRUST_SKIP_DIRS = frozenset(
-    "_raw _archived _staging _archives _bootstrap .obsidian .git".split()
+    "_raw _archived _staging _archives _bootstrap _meta".split()
 )
 TRUST_RESERVED_STEMS = frozenset({"index", "log", "hot", "_insights"})
+TRUST_NON_PAGE_ROOT_FILES = frozenset({"AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md"})
 ALLOWED_LIFECYCLES = frozenset({"draft", "reviewed", "verified", "disputed", "archived"})
 TRUST_REQUIRED_FIELD_ALLOWLIST = frozenset(
     {"base_confidence", "lifecycle", "lifecycle_changed", "updated"}
@@ -261,9 +266,11 @@ def iter_trust_pages(vault: Path) -> list[Path]:
     pages: list[Path] = []
     for path in vault.rglob("*.md"):
         rel = path.relative_to(vault)
-        if any(part in TRUST_SKIP_DIRS for part in rel.parts):
+        if any(part in TRUST_SKIP_DIRS or part.startswith(".") for part in rel.parts):
             continue
         if path.stem in TRUST_RESERVED_STEMS:
+            continue
+        if path.parent == vault and path.name in TRUST_NON_PAGE_ROOT_FILES:
             continue
         pages.append(path)
     return sorted(pages, key=lambda item: item.relative_to(vault).as_posix())

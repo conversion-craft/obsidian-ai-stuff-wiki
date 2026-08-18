@@ -600,7 +600,8 @@ The wiki is configured through environment variables (see `.env.example`). The o
 
 - `OBSIDIAN_VAULT_PATH` — Where the wiki lives **(required)**
 - `OBSIDIAN_SOURCES_DIR` — Where raw source documents are
-- `OBSIDIAN_CATEGORIES` — Comma-separated list of categories
+- `OBSIDIAN_CATEGORIES` — Comma-separated list of category directories
+- `OBSIDIAN_DOMAINS` — Comma-separated list of domain shelves created inside `references/`; the top level of the filing system in `_meta/topics.md`
 - `WIKI_SKIP_PROJECTS` — Comma-separated substrings; any project dir whose name contains one is excluded from history ingest (scan + delta + manifest). See the "Project Scoping" step in the history-ingest skills.
 - `CLAUDE_HISTORY_PATH` — Where to find Claude conversation data
 - `CODEX_HISTORY_PATH` — Where to find Codex session data

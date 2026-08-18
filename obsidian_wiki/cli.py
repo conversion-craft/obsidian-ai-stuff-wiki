@@ -362,19 +362,62 @@ def write_config(vault_path: str) -> None:
     print(f"✅  Global config written to {GLOBAL_CONFIG}")
 
 
-VAULT_SUBDIRS = (
+# Category directories. Overridable via OBSIDIAN_CATEGORIES in the global config —
+# see docs/configuration.md. These hold wiki pages.
+DEFAULT_CATEGORIES = (
     "concepts",
     "entities",
     "skills",
     "references",
     "synthesis",
     "journal",
+)
+
+# Domain shelves inside references/. Overridable via OBSIDIAN_DOMAINS. These are the
+# top level of the filing system described in the vault's _meta/topics.md; ingest files
+# a fetched source under the domain whose subject it matches.
+DEFAULT_DOMAINS = (
+    "ai-tooling",
+    "game-dev",
+    "marketing",
+    "ecommerce",
+    "business",
+    "craft",
+    "unsorted",
+)
+
+# Infrastructure, not categories. Always created regardless of config: dropping one of
+# these breaks a skill rather than just removing a shelf. `_meta` holds topics.md,
+# taxonomy.md and trust-ledger.json, which tag-taxonomy, wiki-ingest, wiki-dashboard and
+# wiki-lint all read.
+STRUCTURAL_SUBDIRS = (
     "projects",
     "_archives",
+    "_meta",
     "_raw",
     "_staging",
     ".obsidian",
 )
+
+
+def _config_list(key: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    """Read a comma-separated config value, falling back to the built-in default.
+
+    Entries are stripped and empties dropped, so `a, b,` yields ("a", "b").
+    """
+    raw = _read_config_value(key)
+    if not raw:
+        return default
+    items = tuple(part.strip() for part in raw.split(",") if part.strip())
+    return items or default
+
+
+def vault_categories() -> tuple[str, ...]:
+    return _config_list("OBSIDIAN_CATEGORIES", DEFAULT_CATEGORIES)
+
+
+def vault_domains() -> tuple[str, ...]:
+    return _config_list("OBSIDIAN_DOMAINS", DEFAULT_DOMAINS)
 
 
 def scaffold_vault(vault_path: Path) -> bool:
@@ -384,8 +427,12 @@ def scaffold_vault(vault_path: Path) -> bool:
     directory itself had to be created (i.e. this is a brand new vault).
     """
     created = not vault_path.is_dir()
-    for name in VAULT_SUBDIRS:
+    categories = vault_categories()
+    for name in categories + STRUCTURAL_SUBDIRS:
         (vault_path / name).mkdir(parents=True, exist_ok=True)
+    if "references" in categories:
+        for domain in vault_domains():
+            (vault_path / "references" / domain).mkdir(parents=True, exist_ok=True)
 
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -397,13 +444,17 @@ def scaffold_vault(vault_path: Path) -> bool:
             "---\n\n"
             "# Wiki Index\n\n"
             f"*This index is automatically maintained. Last updated: {timestamp}*\n\n"
-            "## Concepts\n\n"
+            "Filing system: [[_meta/topics]] (domains and topics), "
+            "[[_meta/taxonomy]] (tags)\n\n"
+            "## References\n\n"
             "*No pages yet. Use `wiki-ingest` to add your first source.*\n\n"
+            + "".join(f"### {domain}\n\n" for domain in vault_domains())
+            + "## Concepts\n\n"
             "## Entities\n\n"
             "## Skills\n\n"
-            "## References\n\n"
             "## Synthesis\n\n"
-            "## Journal\n"
+            "## Journal\n\n"
+            "## Projects\n"
         )
 
     log_md = vault_path / "log.md"
@@ -434,6 +485,39 @@ def scaffold_vault(vault_path: Path) -> bool:
             "*None yet.*\n\n"
             "## Flagged Contradictions\n\n"
             "*None yet.*\n"
+        )
+
+    # The filing system. wiki-ingest reads _meta/topics.md on every URL ingest to pick a
+    # destination, and tag-taxonomy reads _meta/taxonomy.md before assigning any tag. A vault
+    # without them does not error -- it silently files everything into misc/ with invented
+    # tags -- so seed them here rather than leaving it to whoever runs the setup skill.
+    try:
+        templates = skills_dir() / "wiki-setup" / "references"
+    except FileNotFoundError:
+        templates = None
+    if templates is not None:
+        for name in ("topics", "taxonomy"):
+            target = vault_path / "_meta" / f"{name}.md"
+            source = templates / f"{name}-template.md"
+            if not target.exists() and source.is_file():
+                target.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+
+    # An empty but valid trust ledger. Without the file, `lint` reports ledger_missing on
+    # every run of an otherwise healthy vault, which trains people to ignore lint output.
+    trust_ledger = vault_path / "_meta" / "trust-ledger.json"
+    if not trust_ledger.exists():
+        trust_ledger.write_text(
+            json.dumps(
+                {
+                    "schema_version": 1,
+                    "method": "manual-lineage-and-claim-coverage-v1",
+                    "reviewed_at": timestamp,
+                    "pages": {},
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
         )
 
     manifest_json = vault_path / ".manifest.json"
@@ -527,6 +611,10 @@ def _required_vault_paths(vault: Path) -> list[Path]:
         vault / "log.md",
         vault / "hot.md",
         vault / ".manifest.json",
+        # The filing system. tag-taxonomy and wiki-ingest are both written as though
+        # these exist; without them the tag check silently does nothing on every ingest.
+        vault / "_meta" / "topics.md",
+        vault / "_meta" / "taxonomy.md",
     ]
 
 
@@ -853,15 +941,34 @@ def run_doctor(*, vault_override: str | None = None, project_dir: str | None = N
     }
 
 
+def _supports_unicode() -> bool:
+    """Whether stdout can encode the status emoji.
+
+    A Windows console defaults to cp1252, which cannot encode them at all --
+    printing one raises UnicodeEncodeError and takes down the whole command.
+    """
+    encoding = getattr(sys.stdout, "encoding", None) or ""
+    try:
+        "✅⚠️❌".encode(encoding)
+    except (LookupError, UnicodeEncodeError):
+        return False
+    return True
+
+
 def _print_doctor(report: dict[str, object]) -> None:
-    icon = {"pass": "✅", "warn": "⚠️ ", "fail": "❌"}
+    if _supports_unicode():
+        icon = {"pass": "✅", "warn": "⚠️ ", "fail": "❌"}
+        fallback = "•"
+    else:
+        icon = {"pass": "[ok]", "warn": "[warn]", "fail": "[FAIL]"}
+        fallback = "[?]"
     print(f"obsidian-wiki doctor: {report['status']}")
     for check in report["checks"]:
         name = check["name"]
         status = check["status"]
         detail = check["detail"]
         hint = check["hint"]
-        print(f"{icon.get(status, '•')} {name}: {detail}")
+        print(f"{icon.get(status, fallback)} {name}: {detail}")
         if hint:
             print(f"   hint: {hint}")
 

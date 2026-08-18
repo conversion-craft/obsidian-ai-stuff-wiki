@@ -219,6 +219,38 @@ affinity:
 
 **Efficiency note:** only read the full body of misc pages — other pages only need a frontmatter grep to determine their project membership.
 
+## Step 5b: Group Pages by Topic
+
+Project affinity only works in a vault that has projects. A vault built by saving links has
+none, so that scoring produces an empty result on every page and nothing ever groups. Topic
+clustering is the second axis: it works on what the pages are about, which every page has.
+
+1. **Collect every `topic:` value** across `references/` and `projects/`:
+
+   ```bash
+   grep -rh "^topic:" "$OBSIDIAN_VAULT_PATH/references" "$OBSIDIAN_VAULT_PATH/projects"      | sed "s/^topic: *//" | tr -d '"' | sort | uniq -c | sort -rn
+   ```
+
+2. **Link siblings.** Within each topic, add `## Related` wikilinks between pages that do not
+   already reference each other. Cap at 4 sibling links per page — beyond that a topic hub is
+   the right structure, not more edges. Prefer linking pages that make different claims about
+   the same thing over pages that repeat each other.
+
+3. **Check hub coverage.** Any topic with 3+ pages should have a hub at `synthesis/<topic>.md`.
+   Record missing ones as hub candidates. Do not create them here — hub bodies need the source
+   content read, which is `wiki-ingest` Step U8's job, not a linking pass.
+
+4. **Refresh existing hubs.** For each hub that exists, check its `## Pages` section against
+   the current page list for that topic and add anything missing.
+
+5. **Flag near-duplicate topics.** Two topics whose pages link heavily to each other, or whose
+   names are close (`paid-ads` and `paid-social`), are candidates to merge. Report them; do not
+   merge automatically. Two topics that look alike at 2 pages each often turn out to be
+   genuinely different at 10.
+
+Update the `Pages` counts in `_meta/topics.md` to match what you actually counted. Drift is
+normal — a batch ingest that partly failed leaves the counts high.
+
 ## Step 6: Report
 
 Present a summary:
@@ -237,6 +269,20 @@ Present a summary:
 ### Orphan Pages Remaining: 2
 - `references/foo.md` — no incoming or outgoing links found
 - `concepts/bar.md` — could not find related pages
+
+### Topic Clusters
+
+| Topic | Domain | Pages | Hub | Sibling links added |
+|---|---|---|---|---|
+| `agent-memory` | ai-tooling | 5 | `synthesis/agent-memory.md` | 6 |
+| `paid-ads` | marketing | 3 | **missing — run wiki-ingest Step U8** | 3 |
+
+### Possible Topic Merges: N
+Topics close enough in name or link density to be the same thing. Not merged automatically:
+
+| Topic A | Topic B | Cross-links | Pages each |
+|---|---|---|---|
+| `paid-ads` | `paid-social` | 4 | 3 / 2 |
 
 ### Misc Promotion Candidates: N
 Pages in misc/ that have ≥ 3 connections to a single project — ready to be promoted:
@@ -257,7 +303,7 @@ To promote: move the page to `projects/<project-name>/references/` and update al
 
 Append to `log.md`:
 ```
-- [TIMESTAMP] CROSS_LINK pages_scanned=N links_added=M typed_relations_written=T pages_modified=P orphans_remaining=Q misc_affinity_updated=R promotion_candidates=S
+- [TIMESTAMP] CROSS_LINK pages_scanned=N links_added=M typed_relations_written=T pages_modified=P orphans_remaining=Q topics=T1 hubs_missing=H merge_candidates=M2 misc_affinity_updated=R promotion_candidates=S
 ```
 
 **`hot.md`** — Read `$OBSIDIAN_VAULT_PATH/hot.md` (create from the template in `wiki-ingest` if missing). Update **Recent Activity** with a one-line summary of what was linked — e.g. "Cross-linked 23 mentions across 12 pages; 2 orphans remain." Keep the last 3 operations. Update `updated` timestamp.

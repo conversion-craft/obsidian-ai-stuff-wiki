@@ -64,12 +64,32 @@ If `.env` doesn't exist, create it from `.env.example`. Ask the user for:
 
 ## Step 2: Create Vault Directory Structure
 
+Category directories come from `OBSIDIAN_CATEGORIES` (default:
+`concepts,entities,skills,references,synthesis,journal`). Domain shelves inside `references/`
+come from `OBSIDIAN_DOMAINS` (default:
+`ai-tooling,game-dev,marketing,ecommerce,business,craft,unsorted`). Read both from the config
+resolved in Step 1 and fall back to those defaults when unset.
+
 ```bash
-mkdir -p "$OBSIDIAN_VAULT_PATH"/{concepts,entities,skills,references,synthesis,journal,projects,_archives,_raw,_staging,.obsidian}
+CATEGORIES="${OBSIDIAN_CATEGORIES:-concepts,entities,skills,references,synthesis,journal}"
+DOMAINS="${OBSIDIAN_DOMAINS:-ai-tooling,game-dev,marketing,ecommerce,business,craft,unsorted}"
+
+# category directories (configurable) + infrastructure directories (always created)
+mkdir -p "$OBSIDIAN_VAULT_PATH"/$(echo "$CATEGORIES" | tr ',' ' ')
+mkdir -p "$OBSIDIAN_VAULT_PATH"/{projects,_archives,_meta,_raw,_staging,.obsidian}
+
+# domain shelves inside references/
+for d in $(echo "$DOMAINS" | tr ',' ' '); do
+  mkdir -p "$OBSIDIAN_VAULT_PATH/references/$d"
+done
 ```
+
+Infrastructure directories are created regardless of `OBSIDIAN_CATEGORIES` — removing one of
+them breaks a skill rather than just removing a shelf.
 
 - `.obsidian/` — Obsidian's own config. Creates vault recognition.
 - `projects/` — Per-project knowledge (populated during ingest).
+- `_meta/` — The filing system and trust data: `topics.md`, `taxonomy.md`, `trust-ledger.json`, and any `.base` dashboards. `tag-taxonomy`, `wiki-ingest`, `wiki-dashboard` and `wiki-lint` all read from here, so this directory is not optional — a vault without it silently skips every tag and topic check.
 - `_archives/` — Stores wiki snapshots for rebuild/restore operations.
 - `_raw/` — Staging area for unprocessed drafts. Drop rough notes here; `wiki-ingest` will promote them to proper wiki pages and move the originals into `_raw/_archived/` (created on first use).
 - `_staging/` — Review queue for LLM-written pages when `WIKI_STAGED_WRITES=true`. Pages here are not visible in Obsidian's graph until promoted via `/wiki-stage-commit`.
@@ -153,6 +173,43 @@ as a required core file):
 printf '{}\n' > "$OBSIDIAN_VAULT_PATH/.manifest.json"
 ```
 
+## Step 3b: Create the Filing System
+
+Two files in `_meta/` decide where everything lands. Copy them from this skill's templates —
+do not write them from scratch, and do not skip this step. `wiki-ingest` reads `topics.md` on
+every URL ingest to choose a destination, and `tag-taxonomy` reads `taxonomy.md` before
+assigning any tag. A vault missing them does not error; it just files everything into `misc/`
+with invented tags, which is the failure this structure exists to prevent.
+
+```bash
+cp "$SKILL_DIR/references/topics-template.md"   "$OBSIDIAN_VAULT_PATH/_meta/topics.md"
+cp "$SKILL_DIR/references/taxonomy-template.md" "$OBSIDIAN_VAULT_PATH/_meta/taxonomy.md"
+```
+
+Then set the `created`/`updated` frontmatter dates in both to today.
+
+### `_meta/topics.md` — where things get filed
+
+Two levels: **domains** (the shelves, few, rarely change) and **topics** (the folders on them,
+open-ended, grow constantly). A domain maps to a folder under `references/`; a topic is a
+`topic:` frontmatter value.
+
+The registry is meant to grow. It does not restrict what can be filed — its only job is to
+stop the same subject arriving under three spellings across three months. When ingest finds
+no matching topic it adds one and says so.
+
+**Ask the user about the domains before finishing setup.** The template ships with shelves
+that suit an AI-tooling/game-dev/marketing/ecommerce vault. Ask what they actually collect and
+rewrite the Domains table to match, then create one folder per domain under `references/`.
+Getting this wrong is cheap to fix later; getting no answer and guessing is not — a domain
+nobody browses is a shelf that fills with things they will never find again.
+
+### `_meta/taxonomy.md` — how things get tagged
+
+Because `topics.md` now carries the subject, tags carry everything else: what kind of thing it
+is (`tool`, `tutorial`, `case-study`) and what to do about it (`actionable`, `evaluate`,
+`background`). Max 4 per page. Never encode format in a tag — format is `source_type:`.
+
 ## Step 4: Create .obsidian Configuration
 
 Create minimal Obsidian config for a good out-of-box experience:
@@ -186,7 +243,8 @@ Tell the user about these recommended community plugins (they install manually):
 ## Step 6: Verify Setup
 
 Run a quick sanity check:
-- [ ] Vault directory exists with: `concepts/`, `entities/`, `skills/`, `references/`, `synthesis/`, `journal/`, `projects/`, `_archives/`, `_raw/`
+- [ ] Vault directory exists with: `concepts/`, `entities/`, `skills/`, `references/` (with one subfolder per domain), `synthesis/`, `journal/`, `projects/`, `_meta/`, `_archives/`, `_raw/`
+- [ ] `_meta/topics.md` and `_meta/taxonomy.md` created — without them, ingest has nothing to file against
 - [ ] `index.md` exists at vault root
 - [ ] `log.md` exists at vault root
 - [ ] `hot.md` exists at vault root

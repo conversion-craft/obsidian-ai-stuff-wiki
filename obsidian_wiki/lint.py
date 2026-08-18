@@ -15,7 +15,10 @@ from obsidian_wiki.trust import (
     validate_trust_metadata,
 )
 
-SKIP_DIRS = frozenset("_raw _archived _staging _archives _bootstrap .obsidian .git".split())
+# Staging and archive directories hold drafts and snapshots, not live pages.
+# `_meta` holds the topic registry, taxonomy and trust ledger -- configuration the
+# wiki is filed against, not pages to be filed.
+SKIP_DIRS = frozenset("_raw _archived _staging _archives _bootstrap _meta".split())
 REQUIRED_FRONTMATTER = (
     "title",
     "category",
@@ -34,6 +37,10 @@ TRUST_REQUIRED_FRONTMATTER = (
     "lifecycle",
 )
 RESERVED_PAGE_STEMS = frozenset({"index", "log", "hot", "_insights"})
+# Agent instruction files that `obsidian-wiki setup` drops at the vault root. They are
+# configuration for the agent, not wiki pages: linting them reports every mention of
+# `[[wikilinks]]` in their own prose as a broken link, and flags them as orphans forever.
+NON_PAGE_ROOT_FILES = frozenset({"AGENTS.md", "CLAUDE.md", "GEMINI.md", "README.md"})
 ALLOWED_RELATIONSHIP_TYPES = frozenset(
     {"extends", "implements", "contradicts", "derived_from", "uses", "replaces", "related_to"}
 )
@@ -54,9 +61,33 @@ def _slug(text: str) -> str:
 
 
 def _iter_pages(vault: Path) -> list[Path]:
+    """Wiki pages only.
+
+    Skips every dot-directory, not just `.obsidian` and `.git`. `obsidian-wiki
+    setup` installs the skill set into the vault for each agent it supports, so a
+    normal vault carries `.claude/`, `.agents/`, `.cursor/`, `.kiro/`, `.pi/` and
+    `.windsurf/` -- six copies of every bundled SKILL.md. Those are tooling, and
+    counting them buries the real findings: on a vault with 17 pages they
+    contributed 338 files, 348 "missing frontmatter" hits and 1,385 broken links.
+    """
+    return [
+        path for path in _iter_link_targets(vault)
+        if not any(part in SKIP_DIRS for part in path.relative_to(vault).parts)
+        and not (path.parent == vault and path.name in NON_PAGE_ROOT_FILES)
+    ]
+
+
+def _iter_link_targets(vault: Path) -> list[Path]:
+    """Markdown files a page may legitimately link to.
+
+    Wider than the page set: `_meta/topics.md` is configuration rather than a page,
+    but `index.md` links to it, and reporting that as a broken link is wrong -- the
+    file is right there. Being linkable and being subject to page rules are separate
+    questions. Dot-directories are excluded from both.
+    """
     return [
         path for path in vault.rglob("*.md")
-        if not any(part in SKIP_DIRS for part in path.relative_to(vault).parts)
+        if not any(part.startswith(".") for part in path.relative_to(vault).parts)
     ]
 
 
@@ -213,15 +244,21 @@ def lint_vault(
     by_slug = {slug: matches[0] for slug, matches in slug_index.items()}
     incoming: dict[str, int] = defaultdict(int)
 
+    # A link resolves against every markdown file in the vault, not just the pages.
+    # Orphan counting still uses the page set, so linking configuration does not
+    # rescue a page from being an orphan.
+    linkable = {_slug(path.stem) for path in _iter_link_targets(vault)}
+
     broken_links: list[dict[str, str]] = []
     for page in pages:
         for target in page["links"]:
             if target == page["slug"]:
                 continue
-            if target not in by_slug:
+            if target not in linkable:
                 broken_links.append({"page": page["path"], "target": target})
                 continue
-            incoming[target] += 1
+            if target in by_slug:
+                incoming[target] += 1
 
     missing_frontmatter = []
     confidence_missing_fields = []

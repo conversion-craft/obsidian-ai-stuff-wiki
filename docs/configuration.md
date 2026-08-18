@@ -28,9 +28,11 @@ The deterministic `lint`, `trust-record`, and `trust-check` commands use the sam
 | `OBSIDIAN_VAULT_PATH` | **Required.** Absolute path to your vault | — |
 | `OBSIDIAN_WIKI_REPO` | Where this repo is cloned (set by setup; used for skill/asset lookups) | *auto* |
 | `OBSIDIAN_SOURCES_DIR` | Comma-separated source directories to ingest documents from | *(empty)* |
-| `OBSIDIAN_CATEGORIES` | Wiki page categories (directories created in the vault) | `concepts,entities,skills,references,synthesis,journal` |
+| `OBSIDIAN_CATEGORIES` | Wiki page categories (directories created in the vault). Infrastructure directories — `projects/`, `_meta/`, `_archives/`, `_raw/`, `_staging/` — are always created and are not affected by this | `concepts,entities,skills,references,synthesis,journal` |
+| `OBSIDIAN_DOMAINS` | Domain shelves created inside `references/`. These are the top level of the filing system in the vault's `_meta/topics.md`; URL ingest files each source under the domain its subject matches | `ai-tooling,game-dev,marketing,ecommerce,business,craft,unsorted` |
 | `OBSIDIAN_MAX_PAGES_PER_INGEST` | Max pages created or updated per ingest | `15` |
 | `OBSIDIAN_LINK_FORMAT` | `wikilink` → `[[concepts/foo]]`, or `markdown` → `` [text](path.md) ``. Affects future writes only — existing content is never migrated | `wikilink` |
+| `OBSIDIAN_LINK_QUEUE` | File of saved URLs to batch-ingest, relative to the vault root. One URL per line; processed lines are annotated rather than deleted | `injestme.txt` |
 | `OBSIDIAN_RAW_DIR` | Staging directory inside the vault for unprocessed drafts | `_raw` |
 | `LINT_SCHEDULE` | Health-check frequency: `daily` \| `weekly` \| `manual` | `weekly` |
 

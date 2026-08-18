@@ -176,6 +176,41 @@ Find pages in `misc/` that have accumulated enough project affinity to be promot
 - Run the `cross-linker` skill first if affinity scores look stale (e.g., `affinity: {}` on a page with many wikilinks)
 - To promote: move the page to `projects/<project-name>/references/` (or another appropriate category), update its `category` frontmatter, remove `promotion_status`, and grep the vault for backlinks to update them
 
+### 11. Filing System Health
+
+Checks the topic registry against what the vault actually contains. Project affinity (check 10)
+reports nothing in a vault with no projects, so in a link-collection vault this is the check
+that surfaces structural drift.
+
+**How to check:**
+
+- **Registry missing** — `_meta/topics.md` or `_meta/taxonomy.md` absent. This is the highest
+  priority finding in this section: without them, every ingest invents its own filing and the
+  tag check silently passes. Fix by running `wiki-setup` Step 3b.
+- **Count drift** — the `Pages` column in `_meta/topics.md` disagrees with the actual count of
+  pages carrying that `topic:`.
+- **Topics past the hub threshold** — 3+ pages sharing a `topic:` with no `synthesis/<topic>.md`.
+- **Near-duplicate topics** — names within a small edit distance (`paid-ads` / `paid-social`),
+  or one topic's name appearing in another's `Aliases` column.
+- **Empty topics** — a registry row with 0 pages and no recent ingest referencing it.
+- **Unsorted backlog** — pages in `references/unsorted/` that are not stubs. Each one is a page
+  that was successfully read and still fit no shelf.
+- **Untopiced pages** — pages under `references/` with no `topic:` field at all.
+
+**How to fix:**
+
+- Count drift and missing hubs: run `cross-linker`, which recounts and reports hub candidates.
+- Near-duplicate topics: merge only with the user's agreement. Two topics that look alike at 2
+  pages each are often genuinely different at 10, and an unnecessary merge is harder to undo
+  than a late one is to make.
+- Empty topics: leave them. A topic added in advance costs nothing; deleting one the owner
+  added deliberately is worse than a blank row.
+- Unsorted backlog of 3+ related pages: that is the signal a domain is missing. Report the
+  cluster and ask whether to add a shelf. Adding a domain is the vault owner's call.
+- Untopiced pages: these predate the filing system or were written by hand. Assign a topic from
+  `_meta/topics.md` per page; do not bulk-assign, since the whole point is that the topic
+  reflects content.
+
 ### 12. Confidence and Lifecycle Schema
 
 Enforces the confidence + lifecycle frontmatter schema (see `llm-wiki/SKILL.md`, Confidence and Lifecycle section).
@@ -336,7 +371,7 @@ Append to the `LINT` log entry:
 ... relationship_issues=N
 ```
 
-### 11. Synthesis Gaps
+### 14. Synthesis Gaps
 
 Identify high-value synthesis opportunities the wiki is missing — concept pairs that co-occur across many pages but have no `synthesis/` page connecting them.
 
@@ -397,6 +432,17 @@ Report findings as a structured list:
 - `entities/user-records.md` — contains `email:` value pattern but no `visibility/pii` tag
 - `concepts/auth-flow.md` — tagged `visibility/pii` but missing `sources:` frontmatter
 - `_meta/taxonomy.md` — contains `visibility/internal` entry (system tag must not be in taxonomy)
+
+### Filing System (N found)
+
+| Finding | Detail | Action |
+|---|---|---|
+| Registry missing | — | — |
+| Count drift | `agent-memory` says 3, found 5 | run `cross-linker` |
+| Hub missing | `paid-ads` has 4 pages, no `synthesis/paid-ads.md` | run `cross-linker` |
+| Possible duplicate | `paid-ads` / `paid-social` | ask before merging |
+| Unsorted backlog | 4 non-stub pages in `references/unsorted/` | may need a new domain |
+| Untopiced | 2 pages under `references/` with no `topic:` | assign per page |
 
 ### Misc Promotion Candidates (N found)
 Pages in misc/ that have ≥ 3 connections to a single project and are ready to be promoted:
