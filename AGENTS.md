@@ -2,6 +2,28 @@
 
 A **skill-based framework** for building and maintaining an Obsidian knowledge base. No scripts or dependencies — everything is markdown instructions that you execute directly.
 
+## Read this first: use this checkout, not the installed copies
+
+This repo is a **fork** and has diverged from what is installed on this machine. Two stale copies will silently give you the old behaviour:
+
+| If you use | You get | Instead use |
+|---|---|---|
+| the globally installed `wiki-ingest` skill (`~/.claude/skills/wiki-ingest`) | a copy from before the fork diverged: no `link-queue.md`, routing by working directory, and a `defuddle <url>` command that exits with `unknown command` | the files in `.skills/` **in this directory** |
+| the `obsidian-wiki` console script | site-packages, which has no `queue-plan`, `queue-mark` or `topics` subcommand | `python -m obsidian_wiki <subcommand>`, run from this directory |
+
+Neither installed copy is a symlink, so they do not track edits here. Read the skill markdown from `.skills/` directly rather than invoking the installed skill by name, and treat this checkout as the source of truth for both the instructions and the code.
+
+Re-running `obsidian-wiki setup` would refresh the installed copies, but it rewrites global config and skills for all 12 supported agents — do not do it without asking.
+
+### What differs from upstream
+
+- **URL ingest routes by content, not working directory.** Fetch first, then file under `references/<domain>/` using the domain and topic in the vault's `_meta/topics.md`. `misc/` is not a destination for URL sources. See `.skills/wiki-ingest/references/url-sources.md`.
+- **The topic registry grows.** When a source matches no existing topic, ingest appends one and reports it. Never reject a source for not fitting.
+- **Topic hubs replace project affinity as the promotion path.** At 3+ pages on a topic, write `synthesis/<topic>.md`. Project affinity still exists but cannot fire in a vault with no projects.
+- **A saved-link queue is a first-class input** (`OBSIDIAN_LINK_QUEUE`, default `injestme.txt`). See `.skills/wiki-ingest/references/link-queue.md`.
+- **Fetcher choice matters and is checked.** YouTube goes through a transcript fetcher, never `WebFetch`. `defuddle` is invoked as `defuddle parse <url> --md -f`. Judge output by content, not exit code, and retry across fetchers before writing a stub.
+- Known gaps are recorded in `docs/potential-improvements.md` — read it before proposing improvements, so you do not re-derive what is already written down.
+
 ## README Translation Parity
 
 `README.md` and `README_TW.md` are one documentation surface. Keep headings, examples, links, and user-facing behavior aligned between the two translations. The check is advisory and never blocks a PR: the `readme-translation-drift` CI job only reports drift. Run `python tools/check_readme_sync.py` to list commits that changed `README.md` without a later `README_TW.md` update, along with the pending English diff — then translate and backfill those changes into `README_TW.md`. Reviewers assess translation quality.
