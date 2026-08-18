@@ -33,6 +33,39 @@ obsidian-wiki doctor --strict          # exit non-zero on warnings too
 
 Commands other than `setup`, `info`, and `doctor` warn you when the install has gone stale (the package upgraded but skills weren't re-linked). Re-run `obsidian-wiki setup` to fix.
 
+## Ingest planning
+
+The parts of a URL ingest that have exactly one correct answer, so they are not re-derived from
+prose on every run. None of these fetch anything or decide what a page is *about* — that stays
+with the agent.
+
+| Command | What it does |
+|---|---|
+| `queue-plan` | Read a saved-link queue: split concatenated lines, drop non-web schemes, classify aggregator and private URLs, deduplicate, and check every entry against `.manifest.json` |
+| `queue-mark` | Annotate processed queue lines with the page each produced, keeping them as a record rather than deleting them |
+| `topics` | Report topic-count drift against the vault, which topics have earned a synthesis hub, and which hubs no longer list every page under their topic |
+
+```bash
+obsidian-wiki queue-plan                       # human-readable summary
+obsidian-wiki queue-plan --json --pretty       # machine-readable, for a batch run
+obsidian-wiki queue-plan --queue links.txt     # a queue other than <vault>/injestme.txt
+
+obsidian-wiki queue-mark --results results.json
+# results.json: {"ingested": {"<url>": "<page path>"}, "skipped": {"<url>": "<reason>"}}
+
+obsidian-wiki topics                           # report drift and hub status
+obsidian-wiki topics --recount                 # rewrite registry counts to match the vault
+obsidian-wiki topics --hub-threshold 5         # a topic needs 5 pages before it warrants a hub
+```
+
+`queue-plan` and `topics` exit non-zero when they find something needing attention — an
+unplanned topic, count drift, or a topic over the hub threshold with no hub — so they work in a
+pre-commit hook or a scheduled check.
+
+**URL matching is spelling-insensitive.** `youtu.be/<id>` and `youtube.com/watch?v=<id>` are one
+source, as are `github.com/o/r` and `github.com/o/r/tree/main`. A subdirectory
+(`github.com/o/r/tree/main/sub`) is *not* the parent repo and stays distinct.
+
 ## Querying & linting
 
 | Command | What it does |

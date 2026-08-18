@@ -1590,6 +1590,116 @@ def _schema_options(
     }
 
 
+def cmd_queue_plan(args: argparse.Namespace) -> int:
+    """Decide what a queue run should fetch. Fetches nothing itself."""
+    from obsidian_wiki.link_queue import plan_queue, queue_path
+
+    context = _resolve_schema_command_context(args.vault)
+    if context is None:
+        return 1
+    vault, _config, _source = context
+
+    path = queue_path(vault, args.queue)
+    if not path.is_file():
+        print(f"error: no queue file at {path}", file=sys.stderr)
+        return 1
+
+    plan = plan_queue(vault, args.queue).as_dict()
+    if args.json:
+        print(json.dumps(plan, indent=2) if args.pretty else json.dumps(plan))
+        return 0
+
+    st = plan["stats"]
+    print(f"queue: {path}")
+    for line, urls in ((e["line"], e["urls"]) for e in plan["split_lines"]):
+        print(f"  split concatenated line into {len(urls)}: {' | '.join(urls)}")
+    for label, key in (("to ingest", "to_ingest"), ("already ingested", "already_ingested"),
+                       ("duplicates within queue", "duplicates_in_queue"),
+                       ("dropped (non-web scheme)", "dropped_scheme")):
+        print(f"  {label}: {st[key]}")
+    for label, key in (("needs narrowing", "needs_narrowing"),
+                       ("not retrievable", "not_retrievable")):
+        print(f"  {label}: {st[key]}")
+        for item in plan[key]:
+            print(f"      {item['url']} -- {item['reason']}")
+    for url in plan["to_ingest"]:
+        print(f"  + {url}")
+    return 0
+
+
+def cmd_queue_mark(args: argparse.Namespace) -> int:
+    """Annotate processed queue lines with the page each produced."""
+    from obsidian_wiki.link_queue import mark_queue
+
+    context = _resolve_schema_command_context(args.vault)
+    if context is None:
+        return 1
+    vault, _config, _source = context
+
+    try:
+        payload = json.loads(Path(args.results).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"error: could not read results: {exc}", file=sys.stderr)
+        return 1
+
+    result = mark_queue(
+        vault,
+        payload.get("ingested", payload) if isinstance(payload, dict) else {},
+        queue=args.queue,
+        skipped=payload.get("skipped") if isinstance(payload, dict) else None,
+    )
+    print(f"queue marked: {result['remaining']} remaining, {result['annotated']} annotated")
+    return 0
+
+
+def cmd_topics(args: argparse.Namespace) -> int:
+    """Report topic-count drift and which topics have earned a synthesis hub."""
+    from obsidian_wiki.topics import hub_status, recount
+
+    context = _resolve_schema_command_context(args.vault)
+    if context is None:
+        return 1
+    vault, _config, _source = context
+
+    counts = recount(vault, apply=args.recount)
+    if counts["registry_missing"]:
+        print(f"error: no topic registry at {vault / '_meta' / 'topics.md'} "
+              f"-- run the wiki-setup skill", file=sys.stderr)
+        return 1
+
+    hubs = hub_status(vault, threshold=args.hub_threshold)
+    report = {"counts": counts, "hubs": hubs}
+
+    if args.json:
+        print(json.dumps(report, indent=2) if args.pretty else json.dumps(report))
+        return 1 if (counts["drift"] and not counts["applied"]) or hubs["missing"] else 0
+
+    if counts["drift"]:
+        verb = "corrected" if counts["applied"] else "drifted"
+        print(f"topic counts {verb}: {len(counts['drift'])}")
+        for d in counts["drift"]:
+            print(f"  {d['topic']}: recorded {d['recorded']}, actual {d['actual']}")
+    else:
+        print("topic counts: in step with the vault")
+
+    if counts["unregistered"]:
+        print(f"topics used by pages but absent from the registry: "
+              f"{', '.join(counts['unregistered'])}")
+
+    if hubs["missing"]:
+        print(f"topics at or over {hubs['threshold']} pages with no hub: {len(hubs['missing'])}")
+        for h in hubs["missing"]:
+            print(f"  {h['topic']} ({h['pages']} pages) -> write {h['expected_hub']}")
+    if hubs["stale"]:
+        print(f"hubs missing pages they should list: {len(hubs['stale'])}")
+        for h in hubs["stale"]:
+            print(f"  {h['hub']} does not list: {', '.join(h['unlisted'])}")
+    if not hubs["missing"] and not hubs["stale"]:
+        print(f"hubs: current ({len(hubs['ok'])} at or over {hubs['threshold']} pages)")
+
+    return 1 if (counts["drift"] and not counts["applied"]) or hubs["missing"] else 0
+
+
 def cmd_lint(args: argparse.Namespace) -> int:
     from obsidian_wiki.lint import lint_vault
 
@@ -2157,6 +2267,39 @@ def build_parser() -> argparse.ArgumentParser:
         "lint",
         help="lint a vault for missing frontmatter, broken links, duplicates, and orphans",
     )
+    qp = sub.add_parser(
+        "queue-plan",
+        help="decide what a saved-link queue should fetch: clean, classify, dedupe (fetches nothing)",
+    )
+    qp.add_argument("vault", nargs="?", help="vault path or @name (defaults via CWD .env, then global config)")
+    qp.add_argument("--queue", help=f"queue file (default: <vault>/injestme.txt)")
+    qp.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    qp.add_argument("--pretty", action="store_true", help="pretty-print JSON output")
+    qp.set_defaults(func=cmd_queue_plan)
+
+    qm = sub.add_parser(
+        "queue-mark",
+        help="annotate processed queue lines with the page each produced",
+    )
+    qm.add_argument("vault", nargs="?", help="vault path or @name")
+    qm.add_argument("--results", required=True,
+                    help='JSON file: {"ingested": {url: page}, "skipped": {url: reason}}')
+    qm.add_argument("--queue", help="queue file (default: <vault>/injestme.txt)")
+    qm.set_defaults(func=cmd_queue_mark)
+
+    tp = sub.add_parser(
+        "topics",
+        help="report topic-count drift and which topics have earned a synthesis hub",
+    )
+    tp.add_argument("vault", nargs="?", help="vault path or @name")
+    tp.add_argument("--recount", action="store_true",
+                    help="rewrite the registry's page counts to match the vault")
+    tp.add_argument("--hub-threshold", type=int, default=3,
+                    help="pages a topic needs before it warrants a hub (default: 3)")
+    tp.add_argument("--json", action="store_true", help="emit machine-readable JSON")
+    tp.add_argument("--pretty", action="store_true", help="pretty-print JSON output")
+    tp.set_defaults(func=cmd_topics)
+
     lt.add_argument("vault", nargs="?", help="vault path or @name (defaults via CWD .env, then global config)")
     lt.add_argument("--json", action="store_true", help="emit machine-readable JSON")
     lt.add_argument("--pretty", action="store_true", help="pretty-print JSON output")

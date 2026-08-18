@@ -25,6 +25,23 @@ them silently corrupts a batch ingest if unhandled:
 Left alone, these turn into pages built from error messages, duplicate pages, and a queue that
 gets slower every run.
 
+## Steps Q1-Q3 are one command
+
+Cleaning, classifying and deduplicating a queue each have exactly one correct answer, so do not
+work them out by reading the file:
+
+```bash
+obsidian-wiki queue-plan --json --pretty
+```
+
+It splits concatenated lines, drops non-web schemes, classifies aggregator and private URLs,
+deduplicates within the queue, and checks every remaining entry against `.manifest.json` — and
+it fetches nothing. Report its counts to the user before fetching anything.
+
+The rest of this section explains what it does and why, so you can check its output and handle
+anything it does not cover. Deciding what a fetched page is *about* is not in there; that stays
+with you, from Step Q4 onward.
+
 ## Step Q1: Read and clean the queue
 
 Read the file. For each line, in order:
@@ -115,7 +132,17 @@ full set rather than repeatedly.
 After a successful ingest, the line is done. Do not delete it — the queue file is also a record
 of what was saved and when.
 
-Rewrite the queue file with processed entries commented out and annotated:
+Use the command rather than rewriting the file by hand — it matches results to queue lines
+through the same normalisation the plan used, so a video recorded as `youtu.be/<id>` still
+matches a queue line written as `youtube.com/watch?v=<id>`:
+
+```bash
+obsidian-wiki queue-mark --results results.json
+```
+
+where `results.json` is `{"ingested": {"<url>": "<page path>"}, "skipped": {"<url>": "<reason>"}}`.
+
+The format it writes, for reference:
 
 ```
 # done 2026-08-18 -> references/game-dev/vibeue-unreal-engine-vibe-coding-tool.md

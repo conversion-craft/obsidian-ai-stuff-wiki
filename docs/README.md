@@ -13,5 +13,6 @@ Everything beyond the [README](../README.md) landing page.
 | [Session Brain](session-brain.md) | Topic graph over your agent session history |
 | [Browser Extension](browser-extension.md) | Capture pages into the vault, and fill web forms from it |
 | [Contributing](contributing.md) | Adding skills, keeping the two READMEs in sync |
+| [Potential Improvements](potential-improvements.md) | Known gaps, recorded rather than acted on |
 
 New here? Read [Installation](installation.md), then [Skills Reference](skills.md).

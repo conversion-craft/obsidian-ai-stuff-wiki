@@ -431,15 +431,21 @@ and enough of them turn the vault into a graph of things no one cared about.
 
 ## Step U8: Update the registry and check the cluster
 
-1. **Increment the `Pages` count** for the topic used in `_meta/topics.md`.
-
-2. **Count the pages now carrying that `topic:`** across the vault:
+1. **Recount the registry and check hub thresholds** with one command, rather than counting by
+   eye:
 
    ```bash
-   grep -rl "topic: \"TOPIC\"" "$OBSIDIAN_VAULT_PATH/references/" | wc -l
+   obsidian-wiki topics --recount
    ```
 
-3. **At 3 or more, the topic gets a hub page** at `synthesis/<topic>.md` — created if missing,
+   It rewrites the `Pages` counts in `_meta/topics.md` to match what the vault actually holds,
+   then reports which topics have reached the hub threshold with no hub, and which existing hubs
+   no longer list every page under their topic. Drop `--recount` to report without writing.
+
+   In a batch, run it **once at the end**, not per page — a topic crossing 3 pages mid-batch
+   would otherwise trigger a hub rewrite on every subsequent page.
+
+2. **At 3 or more, the topic gets a hub page** at `synthesis/<topic>.md` — created if missing,
    updated if it exists. This is the promotion path that does not require a project to exist.
 
    ```yaml
@@ -476,7 +482,7 @@ and enough of them turn the vault into a graph of things no one cared about.
    When updating an existing hub, add the new page to `## Pages` and revisit the three
    analysis sections — a new source is exactly when agreement and conflict change.
 
-4. **Add the hub link** to the new page's `## Related` section, and link the hub from
+3. **Add the hub link** to the new page's `## Related` section, and link the hub from
    `index.md` under `## Synthesis`.
 
 ## Step U9: Update manifest and special files
