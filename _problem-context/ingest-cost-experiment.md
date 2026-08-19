@@ -71,6 +71,16 @@ The two views disagree about what is expensive, and both are right. Generating t
       written from partial sources with nothing in the output showing the gap — and the run
       looks cheaper for the wrong reason. This is the same failure `url-sources.md` warns about
       for YouTube through `WebFetch`: not obvious from the output that anything is missing.
+
+      **Checked on 2026-08-19, on this machine:** the hook is configured and it does not fire.
+      `~/.claude/settings.json` has a `PreToolUse` hook on `Bash` running `rtk hook claude`,
+      and `rtk` is not installed — every Bash call fails it with `command not found` and
+      proceeds unfiltered. So output is complete, and the failed spawn costs milliseconds. Two
+      consequences for this run: nothing needs disabling before starting, and if the config
+      changes later, this precondition has to be re-checked rather than assumed. A ~1 KB
+      `~/.claude/RTK.md` describing the absent tool is still loaded into every session; it is
+      part of the 6% standing-instructions bar and worth deleting on its own merits, but it is
+      not a variable in this experiment.
 - [ ] **Read sources with the Read tool, not `cat`.** Claude Code's built-in `Read`, `Grep` and
       `Glob` bypass `Bash` hooks entirely, which makes the run robust whatever else is
       configured. Note that a standing "prefer Bash over the dedicated tools" instruction may be
@@ -84,8 +94,21 @@ The two views disagree about what is expensive, and both are right. Generating t
 Take the **first 6 links** from the queue plan's `to_ingest`. Not more — the comparison is
 against a 6-source batch.
 
-1. Group the 6 by likely topic, from the URL and title alone. Read `_meta/topics.md` in the
-   vault for the current registry. A guess is fine; it is a dispatch hint, not a decision.
+1. Group the 6 by likely topic. **You will need to fetch the titles first** — as of
+   2026-08-19 the queue is 38 bare `youtu.be/<id>` links with no titles and no comments, so
+   there is nothing in the file to group on. Titles come back in about 3.5 seconds each,
+   without touching the transcript:
+
+   ```bash
+   yt-dlp --skip-download --no-warnings --print "%(title)s" "<url>"
+   ```
+
+   Run the six together. On this machine `yt-dlp` is not on `PATH`; it lives at
+   `~/AppData/Local/AIMH/media-tools/yt-dlp`.
+
+   Then read `_meta/topics.md` in the vault for the current registry and group against it. A
+   guess is fine; it is a dispatch hint, not a decision. Titles are enough to be roughly right
+   and cheap enough that being wrong costs nothing.
 2. Dispatch one subagent per topic group. Each one gets: the URLs, the instruction to follow
    `.skills/wiki-ingest/references/url-sources.md` **in this checkout** from Step U1, and the
    instruction to write the pages for its group **and** that group's hub if the topic reaches 3
