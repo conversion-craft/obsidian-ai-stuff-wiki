@@ -64,16 +64,17 @@ The two views disagree about what is expensive, and both are right. Generating t
 
 - [ ] **This is a brand-new session.** The whole point is the fresh baseline. If you have been
       talking for a while, stop and start again.
-- [ ] **RTK is off.** RTK intercepts `cat`, `grep`, `rg`, `find`, `curl` and `gh`, and one of
-      its strategies is truncation. Every source in an ingest arrives through those. A truncated
-      transcript reads exactly like a complete one, so pages would be written from partial
-      sources with nothing in the output showing the gap — and the run would look cheaper for
-      the wrong reason. Confirm with `which rtk` returning nothing, or confirm the
-      `PreToolUse` hook is absent from `~/.claude/settings.json`.
-- [ ] **Read sources with the Read tool, not `cat`.** RTK's hook does not see Claude Code's
-      built-in `Read`, `Grep` and `Glob`. This makes the run robust whatever the RTK state is.
-      Note that a standing "prefer Bash over the dedicated tools" instruction may be active;
-      for source files in this run, it does not apply.
+- [ ] **Nothing is filtering shell output.** Check `~/.claude/settings.json` for a `PreToolUse`
+      hook on `Bash`. Token-reduction proxies exist that intercept `cat`, `grep`, `rg`, `find`,
+      `curl` and `gh` and truncate them, and every source in an ingest arrives through exactly
+      those commands. A truncated transcript reads exactly like a complete one, so pages get
+      written from partial sources with nothing in the output showing the gap — and the run
+      looks cheaper for the wrong reason. This is the same failure `url-sources.md` warns about
+      for YouTube through `WebFetch`: not obvious from the output that anything is missing.
+- [ ] **Read sources with the Read tool, not `cat`.** Claude Code's built-in `Read`, `Grep` and
+      `Glob` bypass `Bash` hooks entirely, which makes the run robust whatever else is
+      configured. Note that a standing "prefer Bash over the dedicated tools" instruction may be
+      active; for source files in this run, it does not apply.
 - [ ] `injestme.txt` has links waiting. Run `python -m obsidian_wiki queue-plan --json --pretty`
       **from the repo directory** to confirm. Running it from the vault picks up a stale
       installed copy with no `queue-plan` subcommand.
