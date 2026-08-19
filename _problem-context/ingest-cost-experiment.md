@@ -155,3 +155,137 @@ If something looks obviously wrong mid-run, record it here rather than fixing it
 A fresh session doing the same 6 sources through subagents should move the 4.5M re-read figure
 most. If it does not, hypothesis 1 and 2 are wrong and the cost is in the ingest process itself
 — which would point at the hub step, and make hypothesis 3 the thing to test next.
+
+## Results — 2026-08-19, subagent run
+
+Six videos, four subagents, fresh session, parent read no sources. All preconditions held.
+
+**One precondition changed since the brief was written.** `~/.claude/settings.json` now has
+`"PreToolUse": []` — an empty array, not a configured `rtk hook claude` entry. So there is no
+hook to fail; nothing intercepts `cat`, `grep` or `curl` at all. The brief's note about `rtk`
+being absent is now stale in the details but right in the conclusion: output was complete.
+Subagents were told to read sources with the Read tool regardless.
+
+### Tokens
+
+Effective tokens, weighting cache reads at 0.1x, cache writes at 2x and output at 5x.
+
+| | Inline run | This run |
+|---|---|---|
+| Sources | 6 videos | 6 videos |
+| Effective total | 8.1M | **2.24M** |
+| Parent turns | 240 | **37** |
+| Context re-read per turn | 208k | **80k** |
+| Re-reading the conversation | 4.5M (55%) | **215k (9.6% of total)** |
+
+Split by where the work happened:
+
+| | Effective | Share |
+|---|---|---|
+| Four subagents | 1.63M | 72.7% |
+| Parent session | 612k | 27.3% |
+
+Within the parent's 612k: standing instructions 81k (13.3%), re-reading the conversation 215k
+(35.1%), new material arriving 179k (29.3%), text generated 137k (22.4%).
+
+Per subagent: 311k, 374k, 420k, 526k. The largest was the two-video group that also refreshed
+the biggest hub.
+
+### Wall clock
+
+Start 10:00:36, last page written 10:07:51, bookkeeping finished 10:11:38.
+
+| Phase | Time |
+|---|---|
+| Fetch 6 titles, in parallel | 4 sec |
+| Subagents: fetch, read, write (4 in parallel) | 7 min 11 sec |
+| Parent bookkeeping | 3 min 47 sec |
+| **Total** | **11 min 2 sec** |
+
+Subagent durations were 4:08, 4:48, 5:04 and 6:27. The batch takes as long as its slowest
+member, so the wall clock is set by the two-video group, not the total work.
+
+### Pages
+
+12 new pages, plus 2 hubs refreshed in place.
+
+| Kind | Count | Median bytes |
+|---|---|---|
+| Source pages | 6 | 2,210 |
+| Concepts | 3 | 1,891 |
+| Entities | 2 | — (1,140 and 2,088) |
+| Hub, new | 1 | 2,654 |
+| Hubs refreshed | 2 | 2,917 and 5,648 |
+
+Median across all 11 non-hub new pages: 2,088 bytes. Against the 4,026-byte median of the
+inline run, and the 1,583-byte median of earlier sessions.
+
+**The 1,500–2,000 byte target was not reached, and all four subagents independently said why.**
+Frontmatter alone runs 575–740 bytes depending on title length and whether a `provenance:`
+block is present. That leaves 800–1,400 bytes for the six required body sections. Every agent
+made two trimming passes and stopped, reporting that further cuts meant dropping real claims.
+This is a property of the page template, not of the agents' verbosity.
+
+### Hub cost
+
+Bytes generated, counting a hub rewrite in full:
+
+| | Bytes | Share |
+|---|---|---|
+| Source pages | 13,470 | 40.1% |
+| Concepts and entities | 8,922 | 26.5% |
+| Hubs (1 new, 2 rewritten) | 11,219 | **33.4%** |
+
+Almost exactly the one-third the brief measured in the inline run. Hypothesis 3 is unaffected
+by moving to subagents, which is what you would expect — the hub step costs the same wherever
+it runs.
+
+### Topic-hint overrides
+
+One of four. The `codebase-intelligence` hint on "Your codebase is NOT ready for AI" was
+overridden to `craft` / `dev-methodology`. The subagent's reasoning: the registry scopes
+`codebase-intelligence` to "code graphs and indexes" and all three existing pages there are
+tools, whereas the video argues you restructure the repo instead of indexing it. It applied the
+registry's own tie-break rule — file by what you would browse when you have the problem. That
+reads as correct, and the resulting page is now the counterpoint to the whole
+`codebase-intelligence` cluster, which is recorded as a flagged contradiction in `hot.md`.
+
+The other three matched. One partial: the LLM-tokens video was filed under `agent-engineering`
+without overriding, and the subagent flagged that a new `llm-fundamentals` topic would fit it
+better. Not acted on — moving that page would drop `agent-engineering` back to 2 pages and
+unmake the hub written in the same run. Recorded as a decision for later.
+
+### Observed during the run, not fixed
+
+1. **Shared entity pages are a write-contention point.** Three subagents wrote
+   `entities/matt-pocock.md`; four of the six videos are his. Two edits failed with "file has
+   changed since last read" before landing. No duplicate was created and the merge is coherent,
+   but the page's `summary` still reads as if it were built from two videos, and its `topic:` is
+   `agent-engineering` when it now spans `agent-skills` and `dev-methodology` too. Nothing in
+   the skill assigns an owner for a shared entity page in a parallel batch.
+2. **Transcript output path is inconsistent.** Five transcripts landed at
+   `_raw/transcripts/<channel>/<slug>/`; one landed at
+   `_raw/transcripts/youtube-transcript/<channel>/<slug>/` because the fetch skill's
+   `--output-dir` defaults to a `youtube-transcript` folder and that subagent did not override it.
+3. **The direct transcript path is failing.** All six videos returned empty snippets from
+   InnerTube and fell back to `yt-dlp`. The fallback worked every time. Worth knowing before the
+   fallback is ever removed.
+4. **ASR quality.** One transcript renders "Claude" as "Cloud" and "Anthropic" as "on topic"
+   throughout. The agent read past it, but the cached file has the errors baked in.
+
+### What this says about the three hypotheses
+
+**Hypothesis 1 and 2 are confirmed, together.** Total effective cost fell from 8.1M to 2.24M
+for identical work — about a quarter. The re-read bar, which was 4.5M and 55% of the inline
+run, is 215k here. Both changes were applied at once, so this run cannot separate "fresh
+session" from "subagents"; it only shows the pair works.
+
+**Hypothesis 3 is untouched and still standing.** Hubs were 33.4% of everything generated,
+against roughly a third inline. Isolation moved where that cost is paid, not how much it is.
+Three hub documents were written for six sources, one of them 5,648 bytes. That is now the
+largest single lever left, and testing it means changing the skill — which this run was
+explicitly not for.
+
+**A new finding the brief did not anticipate:** the page-size target cannot be met by trying
+harder. Frontmatter is 30–45% of the 2,000-byte budget. Any future attempt to hold pages near
+1,500 bytes has to shrink the template, not instruct the writer.
