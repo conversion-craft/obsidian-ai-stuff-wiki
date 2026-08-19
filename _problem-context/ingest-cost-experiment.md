@@ -282,9 +282,23 @@ session" from "subagents"; it only shows the pair works.
 
 **Hypothesis 3 is untouched and still standing.** Hubs were 33.4% of everything generated,
 against roughly a third inline. Isolation moved where that cost is paid, not how much it is.
-Three hub documents were written for six sources, one of them 5,648 bytes. That is now the
-largest single lever left, and testing it means changing the skill — which this run was
-explicitly not for.
+Three hub documents were written for six sources, one of them 5,648 bytes. That is the largest
+remaining number, which is not the same as it being a problem.
+
+**Whether hubs are worth their cost is an open question. Do not treat it as settled.** After
+this run the vault owner read one hub — `synthesis/agent-skills.md`, the largest at 5,648
+bytes — and judged it useful and worth keeping. That is one sample out of fifteen. It is enough
+to say the hub step is not obviously waste. It is not enough to say every hub earns its cost,
+and it says nothing about the rewrite-on-every-addition behaviour, which is where the repeated
+spend actually comes from.
+
+Also worth knowing before anyone acts on this: the hub step was not designed as an analysis
+feature. Commit `d8673de` added it while fixing a routing bug that stranded every page in
+`misc/`. Its whole stated rationale is "Topics reaching 3 pages get a hub in `synthesis/` — a
+promotion path that does not require any project to exist." That is a filing decision. The
+analytical document, and the full rewrite each time a topic gains a page, arrived later and no
+commit argues for them. The same commit records that it was verified on an 18-page vault; the
+vault now holds 120 pages, and 13 topics sit at or over the 3-page threshold.
 
 **A new finding the brief did not anticipate:** the page-size target cannot be met by trying
 harder. Frontmatter is 30–45% of the 2,000-byte budget. Any future attempt to hold pages near
