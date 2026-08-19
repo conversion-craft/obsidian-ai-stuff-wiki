@@ -4,9 +4,15 @@ Reference for the `wiki-ingest` skill when the source is a **file of URLs** rath
 single link. Triggered by "process my queue", "ingest my links", "run the queue",
 `/ingest-queue`, or any reference to the queue file by name.
 
-The queue file is set by `OBSIDIAN_LINK_QUEUE` (default: `injestme.txt` at the vault root). One
-URL per line. It is the vault owner's inbox: links get pasted in over days or weeks and
-processed in batches.
+**Resolve `OBSIDIAN_VAULT_PATH` first, via the Config Resolution Protocol in `AGENTS.md`, before
+touching a queue file.** The current working directory is not the vault — do not assume it is.
+A session can be opened anywhere (including this tool's own fork repo, which has no `.obsidian`
+folder and is not a vault). Skipping this step means writing or reading `injestme.txt` in the
+wrong place, silently, with no error.
+
+The queue file is set by `OBSIDIAN_LINK_QUEUE` (default: `injestme.txt` at `$OBSIDIAN_VAULT_PATH`,
+the resolved vault root — not the CWD). One URL per line. It is the vault owner's inbox: links
+get pasted in over days or weeks and processed in batches.
 
 Each URL still goes through `url-sources.md` in full. This file covers only what is different
 when there are fifty of them at once.
